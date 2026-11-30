@@ -16,12 +16,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Login to Docker Hub
-        uses: docker/login-action@v3
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@v2
         with:
@@ -35,12 +29,10 @@ jobs:
       # ---------- BACKEND ----------
       - name: Build backend image
         run: |
-          docker build -t ${{ secrets.DOCKERHUB_USERNAME }}/blog-backend:latest \
-                       -t ${{ env.REGION }}-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/${{ env.AR_REPO }}/backend:latest ./backend
+          docker build -t ${{ env.REGION }}-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/${{ env.AR_REPO }}/backend:latest ./backend
 
-      - name: Push backend image (Docker Hub + Artifact Registry)
+      - name: Push backend image
         run: |
-          docker push ${{ secrets.DOCKERHUB_USERNAME }}/blog-backend:latest
           docker push ${{ env.REGION }}-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/${{ env.AR_REPO }}/backend:latest
 
       - name: Deploy backend to Cloud Run
@@ -50,7 +42,7 @@ jobs:
             --region ${{ env.REGION }} \
             --project ${{ secrets.GCP_PROJECT_ID }} \
             --allow-unauthenticated \
-            --set-env-vars "^@^MONGO_URI=${{ secrets.MONGO_URI }}@JWT_SECRET=${{ secrets.JWT_SECRET }}"
+            --set-env-vars "^|^MONGO_URI=${{ secrets.MONGO_URI }}|JWT_SECRET=${{ secrets.JWT_SECRET }}"
 
       - name: Get backend URL
         id: backend
@@ -63,12 +55,10 @@ jobs:
         run: |
           docker build \
             --build-arg VITE_API_URL=${{ steps.backend.outputs.url }}${{ env.API_SUFFIX }} \
-            -t ${{ secrets.DOCKERHUB_USERNAME }}/blog-frontend:latest \
             -t ${{ env.REGION }}-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/${{ env.AR_REPO }}/frontend:latest ./frontend
 
-      - name: Push frontend image (Docker Hub + Artifact Registry)
+      - name: Push frontend image
         run: |
-          docker push ${{ secrets.DOCKERHUB_USERNAME }}/blog-frontend:latest
           docker push ${{ env.REGION }}-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/${{ env.AR_REPO }}/frontend:latest
 
       - name: Deploy frontend to Cloud Run
